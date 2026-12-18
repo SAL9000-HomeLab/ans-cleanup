@@ -1,4 +1,5 @@
 cali
+cicustom
 cloudinit
 dhcp
 dns_name
@@ -17,11 +18,11 @@ proxmox
 pvesh
 pvresize
 qemu
+snippets
 tailscale
 veth
 virbr
 VMID
-vmid
 VMIDs
 VRF
 VRFs
