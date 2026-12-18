@@ -5,6 +5,9 @@ pushing a `vX.Y.Z` tag; the release workflow publishes the matching section.
 
 ## [Unreleased]
 
+- Fixed: `cloudinit_snippets_move_vmids` given as one number (`cloudinit_snippets_move_vmids: 111`) failed with
+  "'_AnsibleTaggedInt' object is not iterable". It now takes a list, one number or a string such as `"111,112"`,
+  and stops with a clear message when an entry isn't a number.
 - Added: `cloudinit_snippets_move` role and `playbook_cloudinit_snippets_move.yml`: moves each Proxmox VM's
   cloud-init snippet files from a node's own storage to a shared file storage (`cloudinit_snippets_move_target`,
   default `cephfs`) and points `cicustom` at them, checking that each VM's cloud-init instance ID stays the same

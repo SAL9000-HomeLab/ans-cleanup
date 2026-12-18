@@ -72,7 +72,7 @@ when a move failed or the target storage can't be used.
 | --- | --- | --- |
 | `cloudinit_snippets_move_apply` | `false` | `false` reports only; `true` moves. Check mode (`--check`) never moves. |
 | `cloudinit_snippets_move_target` | `cephfs` | Shared file storage to move to; its content must include `snippets`. |
-| `cloudinit_snippets_move_vmids` | `[]` | VM IDs to move; empty: every VM. |
+| `cloudinit_snippets_move_vmids` | `[]` | VM IDs to move: a list, one number (`111`) or a string (`"111,112"`); empty: every VM. |
 | `cloudinit_snippets_move_include_templates` | `false` | Also move VM templates' snippet files. |
 | `cloudinit_snippets_move_timeout` | `120` | Seconds allowed for each Proxmox API call or command on a node. |
 
