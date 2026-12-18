@@ -7,12 +7,28 @@
 - name: Move cloud-init snippet files to shared storage
   run_once: true
   block:
+    - name: Read the VM IDs to move (a list, one number, or a string such as "111,112")
+      ansible.builtin.set_fact:
+        _cloudinit_snippets_move_vmid_list: >-
+          {{ (_vmids | join(',') if (_vmids is iterable and _vmids is not string and _vmids is not mapping)
+          else _vmids | string) | regex_replace('[\\s,]+', ' ') | trim | split(' ') | select | list }}
+      vars:
+        _vmids: "{{ cloudinit_snippets_move_vmids | default([], true) }}"
+
+    - name: Check the VM IDs are numbers
+      ansible.builtin.assert:
+        that: _cloudinit_snippets_move_vmid_list | reject('match', '^[0-9]+$') | list | length == 0
+        fail_msg: >-
+          cloudinit_snippets_move_vmids must be VM IDs (a list, one number, or "111,112"), not
+          {{ cloudinit_snippets_move_vmids }}
+        quiet: true
+
     - name: Plan (and when applying, make) the moves
       ansible.builtin.script:
         cmd: >-
           move_snippets.py --target {{ cloudinit_snippets_move_target | quote }}
           --timeout {{ cloudinit_snippets_move_timeout | int }}
-          --vmids {{ cloudinit_snippets_move_vmids | map('int') | join(',') | quote }}
+          --vmids {{ _cloudinit_snippets_move_vmid_list | join(',') | quote }}
           {{ '--apply' if (cloudinit_snippets_move_apply | bool and not ansible_check_mode) else '' }}
           {{ '--include-templates' if cloudinit_snippets_move_include_templates | bool else '' }}
         executable: python3
