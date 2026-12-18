@@ -1,0 +1,12 @@
+---
+# Moves every VM's cloud-init snippet files from a node's own storage (such as local:snippets/...) to a shared file
+# storage (cloudinit_snippets_move_target, default cephfs), so a VM starts on any node after a migration. Keeps each
+# VM's cloud-init instance ID, and puts the old setting back if it would change. Runs against one node of the cluster
+# (the first host in the proxmox group). Reports only, unless cloudinit_snippets_move_apply is true.
+# See roles/cloudinit_snippets_move/README.md.
+
+- name: Move cloud-init snippet files to shared storage
+  hosts: proxmox
+  gather_facts: false
+  roles:
+    - role: cloudinit_snippets_move
