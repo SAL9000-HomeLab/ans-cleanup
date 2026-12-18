@@ -6,6 +6,8 @@
 
 - name: Move cloud-init snippet files to shared storage
   run_once: true
+  vars:
+    _cloudinit_snippets_move_report_line: '^\{"local_node"'
   block:
     - name: Read the VM IDs to move (a list, one number, or a string such as "111,112")
       ansible.builtin.set_fact:
@@ -33,17 +35,20 @@
           {{ '--include-templates' if cloudinit_snippets_move_include_templates | bool else '' }}
         executable: python3
       register: _cloudinit_snippets_move_run
-      # The script prints its JSON report and exits 1 only when it couldn't start (such as an unusable target).
-      failed_when: _cloudinit_snippets_move_run.stdout | length == 0
+      # The script prints its JSON report as one line, and exits 1 only when it couldn't start or crashed (the report
+      # then says why). Over SSH other output (stderr) can come before it, so look for the report's own line.
+      failed_when: >-
+        _cloudinit_snippets_move_run.stdout_lines | select('match', _cloudinit_snippets_move_report_line)
+        | list | length == 0
       changed_when: >-
-        _cloudinit_snippets_move_run.stdout | length > 0
-        and (_cloudinit_snippets_move_run.stdout | from_json).vms
-        | selectattr('action', 'eq', 'moved') | list | length > 0
+        '"action": "moved"' in _cloudinit_snippets_move_run.stdout
       check_mode: false
 
     - name: Read the result
       ansible.builtin.set_fact:
-        _cloudinit_snippets_move_result: "{{ _cloudinit_snippets_move_run.stdout | from_json }}"
+        _cloudinit_snippets_move_result: >-
+          {{ _cloudinit_snippets_move_run.stdout_lines | select('match', _cloudinit_snippets_move_report_line)
+          | last | from_json }}
 
     - name: Show each VM
       ansible.builtin.debug:
