@@ -5,6 +5,11 @@ pushing a `vX.Y.Z` tag; the release workflow publishes the matching section.
 
 ## [Unreleased]
 
+- Added: `cloudinit_snippets_move` role and `playbook_cloudinit_snippets_move.yml`: moves each Proxmox VM's
+  cloud-init snippet files from a node's own storage to a shared file storage (`cloudinit_snippets_move_target`,
+  default `cephfs`) and points `cicustom` at them, checking that each VM's cloud-init instance ID stays the same
+  (otherwise it puts the old setting back and stops). Report only unless `cloudinit_snippets_move_apply: true`;
+  `cloudinit_snippets_move_vmids` limits it to some VMs.
 - Added: `cloudinit_snippets_sync` role and `playbook_cloudinit_snippets_sync.yml`: copies each Proxmox VM's
   cloud-init snippet files (`cicustom` on a node's own storage, such as `local:snippets/user-data-<vmid>`) to every
   node, so a VM still starts after it was migrated (it failed with "volume 'local:snippets/...' does not exist").

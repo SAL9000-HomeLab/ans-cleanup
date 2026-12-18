@@ -1,0 +1,17 @@
+---
+# roles/cloudinit_snippets_move/defaults/main.yml
+
+# false: only report what would move. true: move the files and change each VM's cicustom.
+cloudinit_snippets_move_apply: false
+
+# Shared file storage to move the snippet files to (CephFS, NFS or CIFS). Its content must include "snippets".
+cloudinit_snippets_move_target: cephfs
+
+# VM IDs to move; empty: every VM. Start with one or two VMs and check them (see the README).
+cloudinit_snippets_move_vmids: []
+
+# Also move VM templates' snippet files.
+cloudinit_snippets_move_include_templates: false
+
+# Seconds allowed for each Proxmox API call or command on a node.
+cloudinit_snippets_move_timeout: 120

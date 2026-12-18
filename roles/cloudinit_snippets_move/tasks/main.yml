@@ -1,0 +1,56 @@
+---
+# roles/cloudinit_snippets_move/tasks/main.yml
+#
+# Runs files/move_snippets.py on the first host in the play (one Proxmox node reaches the whole cluster). Reports
+# only, unless cloudinit_snippets_move_apply is true (and the play isn't in check mode).
+
+- name: Move cloud-init snippet files to shared storage
+  run_once: true
+  block:
+    - name: Plan (and when applying, make) the moves
+      ansible.builtin.script:
+        cmd: >-
+          move_snippets.py --target {{ cloudinit_snippets_move_target | quote }}
+          --timeout {{ cloudinit_snippets_move_timeout | int }}
+          --vmids {{ cloudinit_snippets_move_vmids | map('int') | join(',') | quote }}
+          {{ '--apply' if (cloudinit_snippets_move_apply | bool and not ansible_check_mode) else '' }}
+          {{ '--include-templates' if cloudinit_snippets_move_include_templates | bool else '' }}
+        executable: python3
+      register: _cloudinit_snippets_move_run
+      # The script prints its JSON report and exits 1 only when it couldn't start (such as an unusable target).
+      failed_when: _cloudinit_snippets_move_run.stdout | length == 0
+      changed_when: >-
+        _cloudinit_snippets_move_run.stdout | length > 0
+        and (_cloudinit_snippets_move_run.stdout | from_json).vms
+        | selectattr('action', 'eq', 'moved') | list | length > 0
+      check_mode: false
+
+    - name: Read the result
+      ansible.builtin.set_fact:
+        _cloudinit_snippets_move_result: "{{ _cloudinit_snippets_move_run.stdout | from_json }}"
+
+    - name: Show each VM
+      ansible.builtin.debug:
+        msg: "{{ item.name }} ({{ item.vmid }}, {{ item.node }}): {{ item.action }}: {{ item.detail }}"
+      loop: "{{ _cloudinit_snippets_move_result.vms }}"
+      loop_control:
+        label: "{{ item.vmid }}"
+
+    - name: Summarize
+      ansible.builtin.debug:
+        msg:
+          - "Target storage: {{ _cloudinit_snippets_move_result.target }}"
+          - "{{ 'Moved' if cloudinit_snippets_move_apply | bool and not ansible_check_mode else 'Would move' }}:
+            {{ _vms | selectattr('action', 'in', ['moved', 'would move']) | map(attribute='name')
+            | join(', ') or 'none' }}"
+          - "Skipped (left as they were): {{ _vms | selectattr('action', 'eq', 'skipped') | map(attribute='name')
+            | join(', ') or 'none' }}"
+          - "Errors: {{ _cloudinit_snippets_move_result.errors | join('; ') or 'none' }}"
+      vars:
+        _vms: "{{ _cloudinit_snippets_move_result.vms }}"
+
+    - name: Fail when a move failed or the run couldn't start
+      ansible.builtin.assert:
+        that: _cloudinit_snippets_move_result.errors | length == 0
+        fail_msg: "{{ _cloudinit_snippets_move_result.errors | join('; ') }}"
+        quiet: true

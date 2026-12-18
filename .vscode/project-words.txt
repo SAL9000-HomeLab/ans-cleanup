@@ -1,4 +1,5 @@
 cali
+cephfs
 cicustom
 cloudinit
 dhcp
@@ -16,6 +17,7 @@ nbt
 netbox
 proxmox
 pvesh
+pvesm
 pvresize
 qemu
 snippets

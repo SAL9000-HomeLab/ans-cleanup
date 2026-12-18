@@ -1,0 +1,16 @@
+---
+galaxy_info:
+  author: Roland Serman
+  description: Move Proxmox VMs' cloud-init snippet files to shared storage without changing their instance IDs
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - bookworm  # Proxmox VE 8
+        - trixie    # Proxmox VE 9
+  galaxy_tags:
+    - proxmox
+    - cloudinit
+
+dependencies: []
