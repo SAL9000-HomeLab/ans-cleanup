@@ -5,6 +5,11 @@ pushing a `vX.Y.Z` tag; the release workflow publishes the matching section.
 
 ## [Unreleased]
 
+- Fixed: `cloudinit_snippets_move` with `cloudinit_snippets_move_apply: true` failed with "from_json failed: Expecting
+  value" after changing the first VM's `cicustom`, before rebuilding its cloud-init drive: `pvesh set` prints text
+  (such as "update VM 111: ...") that the script read as JSON. It no longer reads `pvesh set` output; any error
+  during a move puts the old `cicustom` back; an unexpected error still ends in a report; and the role finds the
+  report even when other output comes before it.
 - Fixed: `cloudinit_snippets_move_vmids` given as one number (`cloudinit_snippets_move_vmids: 111`) failed with
   "'_AnsibleTaggedInt' object is not iterable". It now takes a list, one number or a string such as `"111,112"`,
   and stops with a clear message when an entry isn't a number.

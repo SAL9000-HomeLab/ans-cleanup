@@ -62,6 +62,11 @@ def pvesh(method, path, timeout, *extra):
     return json.loads(text) if text else None
 
 
+def pvesh_set(path, timeout, *extra):
+    """Run `pvesh set PATH`; its output is ignored (Proxmox may print lines such as "update VM 111: ...")."""
+    subprocess.run(["pvesh", "set", path, *extra], capture_output=True, text=True, timeout=timeout, check=True)
+
+
 class Nodes:
     """Runs shell commands on cluster nodes: locally on this node, over root SSH on the others."""
 
@@ -119,9 +124,9 @@ def write_file(nodes, data, path):
 
 
 def set_cicustom(node, vmid, value, timeout):
-    pvesh("set", f"/nodes/{node}/qemu/{vmid}/config", timeout, "--cicustom", value)
+    pvesh_set(f"/nodes/{node}/qemu/{vmid}/config", timeout, "--cicustom", value)
     # Applies pending cloud-init changes (a running VM gets cicustom as pending) and rebuilds the drive.
-    pvesh("set", f"/nodes/{node}/qemu/{vmid}/cloudinit", timeout)
+    pvesh_set(f"/nodes/{node}/qemu/{vmid}/cloudinit", timeout)
 
 
 def plan_vm(vm, config, storages, target, nodes, online, timeout):
@@ -171,7 +176,7 @@ def plan_vm(vm, config, storages, target, nodes, online, timeout):
     return ",".join(f"{k}={v}" for k, v in new_parts), copies, before
 
 
-def main():
+def main(result):
     parser = argparse.ArgumentParser()
     parser.add_argument("--target", required=True, help="shared file storage with snippets content, e.g. cephfs")
     parser.add_argument("--vmids", default="", help="comma-separated VM IDs (default: every VM)")
@@ -181,7 +186,7 @@ def main():
     args = parser.parse_args()
     only = {int(v) for v in args.vmids.replace(" ", "").split(",") if v}
 
-    result = {"local_node": "", "target": args.target, "vms": [], "errors": []}
+    result["target"] = args.target
 
     def finish(code=0):
         print(json.dumps(result))
@@ -274,7 +279,7 @@ def main():
             set_cicustom(vm["node"], vm["vmid"], vm["new"], args.timeout)
             step = "reading the new instance ID"
             after = instance_id(vm["node"], vm["vmid"], args.timeout)
-        except (subprocess.SubprocessError, OSError, RuntimeError) as err:
+        except Exception as err:  # noqa: BLE001 - whatever failed, put cicustom back and stop
             vm.update(action="error", detail=f"{step}: {describe(err)}")
             result["errors"].append(f"{vm['name']} ({vm['vmid']}): {step}: {describe(err)}")
             if step in ("changing cicustom", "reading the new instance ID"):
@@ -303,5 +308,17 @@ def main():
     return finish(0)
 
 
+def run():
+    """main(), but an unexpected crash still prints a JSON report (the playbook reads only stdout)."""
+    result = {"local_node": "", "target": "", "vms": [], "errors": []}
+    try:
+        return main(result)
+    except Exception as err:  # noqa: BLE001 - report anything (with the VMs done so far), not a bare traceback
+        import traceback
+        result["errors"] += [f"unexpected error: {err!r}", traceback.format_exc()]
+        print(json.dumps(result))
+        return 1
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run())
