@@ -1,0 +1,11 @@
+---
+# Copies every VM's cloud-init snippet files (cicustom on a node's own storage, such as local:snippets/...) to all
+# nodes of the Proxmox cluster, so a VM that was migrated can still be started. Runs against one node of the cluster
+# (the first host in the proxmox group); it reaches the others over the cluster's root SSH. Reports only, unless
+# cloudinit_snippets_sync_apply is true. See roles/cloudinit_snippets_sync/README.md.
+
+- name: Copy cloud-init snippet files to every Proxmox node
+  hosts: proxmox
+  gather_facts: false
+  roles:
+    - role: cloudinit_snippets_sync

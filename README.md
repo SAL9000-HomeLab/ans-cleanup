@@ -12,13 +12,14 @@ AWX inventory and credentials. Never commit them.
 | --- | --- |
 | [playbook_netbox_ip_sync.yml](playbook_netbox_ip_sync.yml) | Records every Proxmox VM's IP address in NetBox: creates missing records, fills in empty fields, reports conflicts. Report only unless `netbox_ip_sync_apply: true`. See [roles/netbox_ip_sync](roles/netbox_ip_sync/README.md). |
 | [playbook_grow_root_fs.yml](playbook_grow_root_fs.yml) | Grows each Linux VM's root partition, LVM volume and filesystem into all the space on its virtual disk, for VMs whose disk was made bigger but whose OS never saw the space. Report only unless `grow_root_fs_apply: true`. See [roles/grow_root_fs](roles/grow_root_fs/README.md). |
+| [playbook_cloudinit_snippets_sync.yml](playbook_cloudinit_snippets_sync.yml) | Copies each Proxmox VM's cloud-init snippet files (`cicustom` on a node's own storage, such as `local:snippets/user-data-<vmid>`) to every node, so a migrated VM can still start. Never overwrites a file. Report only unless `cloudinit_snippets_sync_apply: true`. See [roles/cloudinit_snippets_sync](roles/cloudinit_snippets_sync/README.md). |
 
 ## AWX setup
 
 1. **Project:** this repository.
 2. **Inventory:** [inventory/hosts.yml](inventory/hosts.yml) shows the shape.
-   - `proxmox` (netbox_ip_sync): one node of each Proxmox cluster (any node can read the whole cluster),
-     connecting as `root` like proxmox-deploy.
+   - `proxmox` (netbox_ip_sync, cloudinit_snippets_sync): one node of each Proxmox cluster (any node can read
+     the whole cluster), connecting as `root` like proxmox-deploy.
    - `linux` (grow_root_fs): the Linux VMs, connecting as the admin user proxmox-deploy's cloud-init creates.
      To use another group, set `grow_root_fs_hosts`.
 3. **Credentials:**
@@ -30,6 +31,8 @@ AWX inventory and credentials. Never commit them.
    - "NetBox IP sync (apply)": the same playbook with extra var `netbox_ip_sync_apply: true`.
    - "Grow root filesystems (report)" and "(apply)": `playbook_grow_root_fs.yml`, the apply one with extra var
      `grow_root_fs_apply: true`. Use the job template's limit to pick VMs.
+   - "Cloud-init snippets sync (report)" and "(apply)": `playbook_cloudinit_snippets_sync.yml`, the apply one
+     with extra var `cloudinit_snippets_sync_apply: true`.
 
    Set non-secret settings such as `netbox_ip_sync_fallback_domain` on the inventory or as extra vars.
 

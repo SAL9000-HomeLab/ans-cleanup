@@ -1,0 +1,64 @@
+---
+# roles/cloudinit_snippets_sync/tasks/main.yml
+#
+# Runs files/sync_snippets.py on the first host in the play (one Proxmox node reaches the whole cluster). Reports
+# only, unless cloudinit_snippets_sync_apply is true (and the play isn't in check mode).
+
+- name: Copy cloud-init snippet files to every node
+  run_once: true
+  block:
+    - name: Check each VM's snippet files on every node (and copy missing ones when applying)
+      ansible.builtin.script:
+        cmd: >-
+          sync_snippets.py --timeout {{ cloudinit_snippets_sync_timeout | int }}
+          {{ '--apply' if (cloudinit_snippets_sync_apply | bool and not ansible_check_mode) else '' }}
+          {{ '--include-templates' if cloudinit_snippets_sync_include_templates | bool else '' }}
+        executable: python3
+      register: _cloudinit_snippets_sync_run
+      changed_when: >-
+        (_cloudinit_snippets_sync_run.stdout | from_json).files
+        | selectattr('copied_to', 'defined') | map(attribute='copied_to') | flatten | length > 0
+      check_mode: false
+
+    - name: Read the result
+      ansible.builtin.set_fact:
+        _cloudinit_snippets_sync_result: "{{ _cloudinit_snippets_sync_run.stdout | from_json }}"
+
+    - name: Show each file that isn't on every node
+      ansible.builtin.debug:
+        msg: "{{ item.file }} ({{ item.vms | join(', ') }}): {{ item.detail }}"
+      loop: "{{ _cloudinit_snippets_sync_result.files | rejectattr('action', 'eq', 'in sync') }}"
+      loop_control:
+        label: "{{ item.file }}"
+
+    - name: Group the files by outcome
+      ansible.builtin.set_fact:
+        _cloudinit_snippets_sync_by:
+          in_sync: "{{ _files | selectattr('action', 'eq', 'in sync') | map(attribute='file') | list }}"
+          to_copy: "{{ _files | selectattr('action', 'in', ['copy', 'would copy']) | map(attribute='file') | list }}"
+          conflict: "{{ _files | selectattr('action', 'eq', 'conflict') | map(attribute='file') | list }}"
+          missing: "{{ _files | selectattr('action', 'eq', 'missing everywhere') | map(attribute='file') | list }}"
+      vars:
+        _files: "{{ _cloudinit_snippets_sync_result.files }}"
+
+    - name: Summarize
+      ansible.builtin.debug:
+        msg:
+          - "Nodes checked: {{ _cloudinit_snippets_sync_result.nodes | join(', ') }}"
+          - "Offline (not checked): {{ _cloudinit_snippets_sync_result.offline_nodes | join(', ') or 'none' }}"
+          - "Files already on every node: {{ _cloudinit_snippets_sync_by.in_sync | length }}"
+          - "{{ 'Copied' if cloudinit_snippets_sync_apply | bool and not ansible_check_mode else 'To copy' }}:
+            {{ _cloudinit_snippets_sync_by.to_copy | join(', ') or 'none' }}"
+          - "Conflicts (different contents, left alone):
+            {{ _cloudinit_snippets_sync_by.conflict | join(', ') or 'none' }}"
+          - "Missing on every node (the VM can't start):
+            {{ _cloudinit_snippets_sync_by.missing | join(', ') or 'none' }}"
+          - "Unreferenced files (no VM uses them; not touched):
+            {{ _cloudinit_snippets_sync_result.unreferenced | map(attribute='file') | unique | join(', ') or 'none' }}"
+          - "Errors: {{ _cloudinit_snippets_sync_result.errors | join('; ') or 'none' }}"
+
+    - name: Fail when something couldn't be checked or copied
+      ansible.builtin.assert:
+        that: _cloudinit_snippets_sync_result.errors | length == 0
+        fail_msg: "{{ _cloudinit_snippets_sync_result.errors | join('; ') }}"
+        quiet: true

@@ -5,6 +5,11 @@ pushing a `vX.Y.Z` tag; the release workflow publishes the matching section.
 
 ## [Unreleased]
 
+- Added: `cloudinit_snippets_sync` role and `playbook_cloudinit_snippets_sync.yml`: copies each Proxmox VM's
+  cloud-init snippet files (`cicustom` on a node's own storage, such as `local:snippets/user-data-<vmid>`) to every
+  node, so a VM still starts after it was migrated (it failed with "volume 'local:snippets/...' does not exist").
+  Never overwrites a file; reports conflicts, files missing everywhere and unreferenced files. Report only unless
+  `cloudinit_snippets_sync_apply: true`.
 - Added: `grow_root_fs` role and `playbook_grow_root_fs.yml`: grows each Linux VM's root partition, LVM physical
   and logical volume, and XFS or ext4 filesystem into all the space on its virtual disk (for Rocky VMs whose
   disk proxmox-deploy enlarged but whose LVM root stayed at the template's size). Report only unless

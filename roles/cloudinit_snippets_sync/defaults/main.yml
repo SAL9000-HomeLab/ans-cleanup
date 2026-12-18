@@ -1,0 +1,11 @@
+---
+# roles/cloudinit_snippets_sync/defaults/main.yml
+
+# false: only report which files are missing where. true: copy them.
+cloudinit_snippets_sync_apply: false
+
+# Also check the snippets of VM templates (they aren't started, so normally not needed).
+cloudinit_snippets_sync_include_templates: false
+
+# Seconds allowed for each command on a node (reading, copying or checking files).
+cloudinit_snippets_sync_timeout: 60
